@@ -217,6 +217,7 @@ form.box{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));g
 .field input,.field select{width:100%;min-height:50px;padding:12px 0;border:none;border-bottom:1.5px solid rgba(43,33,24,.55);background:transparent;font:400 17px var(--font-body);color:var(--pec);border-radius:0}
 .field input::placeholder{color:rgba(43,33,24,.45)}
 .field input:focus,.field select:focus{outline:none;border-bottom:2px solid var(--pec)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
 .full{grid-column:1/-1}
 .thanks{grid-column:1/-1;padding-block:24px;display:flex;flex-direction:column;gap:12px}
 @media (max-width:900px){.test .grid{grid-template-columns:1fr;gap:44px}}
@@ -426,13 +427,16 @@ footer .meta{margin-top:40px;display:flex;flex-wrap:wrap;justify-content:space-b
 </div>
 <form class="box pre" id="tb-form" novalidate>
 <label class="field" for="f-name">Meno<input id="f-name" type="text" autocomplete="name" placeholder="Ján Novák"></label>
-<label class="field" for="f-biz">Prevádzka<input id="f-biz" type="text" autocomplete="organization" placeholder="Bistro pod Tatrami"></label>
+<label class="field" for="f-biz">Názov prevádzky<input id="f-biz" type="text" autocomplete="organization" placeholder="Bistro pod Tatrami"></label>
+<label class="field" for="f-type">Typ prevádzky<select id="f-type"><option value="">Vyberte…</option><option>Pizzeria</option><option>Reštaurácia</option><option>Bistro / kaviareň</option><option>Hotel / penzión</option><option>Iná prevádzka</option><option>Pečiem doma</option></select></label>
 <label class="field" for="f-city">Mesto<input id="f-city" type="text" autocomplete="address-level2" placeholder="Poprad"></label>
 <label class="field" for="f-oven">Typ pece<select id="f-oven"><option>Na drevo</option><option>Plynová</option><option>Elektrická</option><option>Konvektomat / rúra</option><option>Zatiaľ nemám</option></select></label>
+<label class="field" for="f-day">Pizze za deň<select id="f-day"><option value="">Vyberte…</option><option>Do 20</option><option>20 – 50</option><option>50 – 100</option><option>Viac ako 100</option></select></label>
 <label class="field" for="f-mail">E-mail<input id="f-mail" type="email" autocomplete="email" placeholder="jan@bistro.sk"></label>
 <label class="field" for="f-tel">Telefón<input id="f-tel" type="tel" autocomplete="tel" placeholder="+421"></label>
 <div class="full" style="display:flex;flex-direction:column;gap:14px;margin-top:6px">
 <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0">
+<p id="tb-home" role="status" hidden style="margin:0;padding:14px 16px;border:1.5px solid rgba(43,33,24,.55);border-radius:12px;font-size:15px;line-height:1.5;color:#2B2118">ORLO zatiaľ dodávame iba prevádzkam – pizzeriám, reštauráciám, bistrám a hotelom. Pre domácnosti ho zatiaľ nepredávame, preto vám test box poslať nevieme.</p>
 <p id="tb-err" role="alert" hidden style="margin:0;font-size:14px;line-height:1.5;color:#8A2B12"></p>
 <button type="submit" class="btn btn-ink" style="width:100%">Chcem test box</button>
 <span style="font-size:13px;color:#4A3A2C;line-height:1.5">Údaje použijeme len na vybavenie test boxu a ponuku. <a href="/ochrana-udajov/">Ochrana osobných údajov</a></span>
@@ -526,13 +530,62 @@ footer .meta{margin-top:40px;display:flex;flex-wrap:wrap;justify-content:space-b
   ['s-pizzas','s-hours','s-rate','s-waste'].forEach(function(id){ $(id).addEventListener('input', calc); });
   calc();
 
+  // Odkiaľ návštevník prišiel (značky utm_ z odkazu v reklame). Nič sa neukladá do prehliadača, ide to iba do dopytu.
+  var SRC = (function(){
+    var q; try { q = new URLSearchParams(location.search); } catch (e) { return 'nezistené'; }
+    var g = function(k){ return (q.get(k) || '').replace(/[^\w .\-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); };
+    var parts = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].map(g).filter(Boolean);
+    if (parts.length) return 'reklama: ' + parts.join(' / ');
+    if (q.get('fbclid')) return 'reklama: Facebook / Instagram';
+    var ref = ''; try { ref = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch (e) {}
+    return ref && ref !== location.hostname ? 'odkaz zo stránky ' + ref.slice(0, 60) : 'priamo na orlo.sk';
+  })();
+
+  // Meranie reklamy na Mete. Kým je číslo prázdne, nič sa nenačíta a lišta so súhlasom sa nezobrazí.
+  var META_PIXEL_ID = '';
+  var pixelOn = false;
+  function pixel(){
+    if (pixelOn || !META_PIXEL_ID) return; pixelOn = true;
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    window.fbq('init', META_PIXEL_ID); window.fbq('track', 'PageView');
+  }
+  function lead(){ if (pixelOn && window.fbq) window.fbq('track', 'Lead', {content_name: 'ORLO test box'}); }
+  (function(){
+    if (!META_PIXEL_ID) return;
+    var KEY = 'orlo-meranie', saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved === 'ano') { pixel(); return; }
+    if (saved === 'nie') return;
+    var bar = document.createElement('div');
+    bar.setAttribute('role', 'dialog'); bar.setAttribute('aria-label', 'Súhlas s meraním');
+    bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:60;max-width:720px;margin:0 auto;padding:16px 18px;border-radius:16px;background:#2B2118;color:#F6F0E4;font:400 15px/1.45 var(--font-body);display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;box-shadow:0 10px 40px rgba(0,0,0,.25)';
+    bar.innerHTML = '<span style="flex:1 1 260px">Môžeme merať, či naša reklama na Facebooku a Instagrame funguje? Použijeme na to merací kód Mety. <a href="/ochrana-udajov/" style="color:#F6F0E4">Viac</a></span>'
+      + '<span style="display:flex;gap:10px"><button type="button" data-a="nie" style="min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #F6F0E4;background:transparent;color:#F6F0E4;font:500 15px var(--font-body);cursor:pointer">Odmietnuť</button>'
+      + '<button type="button" data-a="ano" style="min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #F6F0E4;background:#F6F0E4;color:#2B2118;font:500 15px var(--font-body);cursor:pointer">Povoliť</button></span>';
+    bar.addEventListener('click', function(e){
+      var a = e.target && e.target.getAttribute && e.target.getAttribute('data-a'); if (!a) return;
+      try { localStorage.setItem(KEY, a); } catch (er) {}
+      bar.remove(); if (a === 'ano') pixel();
+    });
+    document.body.appendChild(bar);
+  })();
+
+  // Test box je iba pre prevádzky: kto pečie doma, dostane vysvetlenie a formulár sa neodošle.
+  var HOME = 'Pečiem doma';
+  $('f-type').addEventListener('change', function(){
+    var home = this.value === HOME;
+    $('tb-home').hidden = !home; $('tb-err').hidden = true;
+    $('tb-form').querySelector('button[type=submit]').disabled = home;
+  });
+
   $('tb-form').addEventListener('submit', function(e){
     e.preventDefault();
     var form = this, btn = form.querySelector('button[type=submit]'), err = $('tb-err');
     var v = function(id){ return ($(id).value || '').trim(); };
     err.hidden = true;
-    if (!v('f-name') || (!v('f-mail') && !v('f-tel'))) {
-      err.textContent = 'Vyplňte prosím meno a aspoň e-mail alebo telefón.';
+    if (v('f-type') === HOME) return;
+    if (!v('f-name') || !v('f-biz') || !v('f-type') || !v('f-city') || (!v('f-mail') && !v('f-tel'))) {
+      err.textContent = 'Vyplňte prosím meno, názov a typ prevádzky, mesto a aspoň e-mail alebo telefón.';
       err.hidden = false; return;
     }
     if (form.querySelector('[name=_honey]').value) return;
@@ -544,12 +597,15 @@ footer .meta{margin-top:40px;display:flex;flex-wrap:wrap;justify-content:space-b
         _subject: 'ORLO test box: ' + v('f-biz') + ' (' + v('f-city') + ')',
         _template: 'table', _captcha: 'false',
         Meno: v('f-name'), Prevadzka: v('f-biz'), Mesto: v('f-city'), 'Typ pece': v('f-oven'),
-        Email: v('f-mail'), Telefon: v('f-tel'), _replyto: v('f-mail')
+        Email: v('f-mail'), Telefon: v('f-tel'),
+        'Typ prevadzky': v('f-type'), 'Pizz denne': v('f-day'), Zdroj: SRC,
+        _replyto: v('f-mail')
       })
     }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok || j.success === 'false' || j.success === false) throw new Error('send'); }); })
     .then(function(){
       Array.prototype.forEach.call(form.querySelectorAll('.field, .full'), function(el){ el.hidden = true; });
       $('tb-thanks').hidden = false;
+      lead();
     }).catch(function(){
       btn.disabled = false; btn.textContent = label;
       err.innerHTML = 'Odoslanie sa nepodarilo. Napíšte nám na <a href="mailto:obchod@orlo.sk">obchod@orlo.sk</a> alebo zavolajte na <a href="tel:+421915910594">0915 910 594</a>.';
